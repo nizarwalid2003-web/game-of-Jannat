@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>For Jannat 💖</title>
+<style>
+body { margin:0; overflow:hidden; font-family:Arial; background: linear-gradient(to right, #ff9a9e, #fad0c4); color:white; }
+#startScreen { position:absolute; width:100%; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; }
+#startBtn { padding:15px 30px; font-size:20px; border:none; border-radius:10px; background:white; color:#ff4b5c; cursor:pointer; }
+#ui { position:absolute; top:10px; width:100%; text-align:center; font-size:20px; }
+#message { position:absolute; top:50%; width:100%; text-align:center; font-size:30px; display:none; color:white; }
+.controls { position:absolute; bottom:20px; width:100%; display:flex; justify-content:space-between; padding:0 20px; }
+.btn { width:60px; height:60px; background: rgba(255,255,255,0.3); border-radius:50%; text-align:center; line-height:60px; font-size:20px; color:white; }
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>For Jannat 💖</h1>
+  <p>I made this game just for you…</p>
+  <button id="startBtn">Start Game 💕</button>
+</div>
+
+<div id="ui">0 - 0 | ⏱ 180</div>
+<div id="message"></div>
+<div class="controls">
+  <div>
+    <div class="btn" ontouchstart="press('left')" ontouchend="release('left')">◀</div>
+    <div class="btn" ontouchstart="press('right')" ontouchend="release('right')">▶</div>
+  </div>
+  <div>
+    <div class="btn" ontouchstart="press('up')" ontouchend="release('up')">▲</div>
+    <div class="btn" ontouchstart="press('down')" ontouchend="release('down')">▼</div>
+    <div class="btn" ontouchstart="press('boost')" ontouchend="release('boost')">⚡</div>
+    <div class="btn" ontouchstart="press('jump')" ontouchend="release('jump')">⬆</div>
+  </div>
+</div>
+
+<audio id="bgMusic" loop>
+  <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+</audio>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/controls/OrbitControls.js"></script>
+
+<script>
+let startScreen = document.getElementById("startScreen");
+let bgMusic = document.getElementById("bgMusic");
+let message = document.getElementById("message");
+let ui = document.getElementById("ui");
+
+startScreen.querySelector("#startBtn").onclick = ()=>{
+  startScreen.style.display="none";
+  bgMusic.play();
+  initGame();
+};
+
+function showMsg(t){
+  message.innerText=t;
+  message.style.display="block";
+  setTimeout(()=>message.style.display="none",2000);
+}
+
+function initGame(){
+  let scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x202040);
+
+  let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+  let renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  // Lights
+  let light = new THREE.PointLight(0xffaaaa,2);
+  light.position.set(0,200,100);
+  scene.add(light);
+  scene.add(new THREE.AmbientLight(0x404040));
+
+  // Arena
+  let arena = new THREE.Mesh(
+    new THREE.BoxGeometry(100,1,60),
+    new THREE.MeshStandardMaterial({color:0xff87b2})
+  );
+  arena.position.y=-1;
+  scene.add(arena);
+
+  // Cars
+  let youCar = new THREE.Mesh(new THREE.BoxGeometry(4,2,3), new THREE.MeshStandardMaterial({color:0x00ffff}));
+  youCar.position.set(-20,1,0);
+  scene.add(youCar);
+
+  let janCar = new THREE.Mesh(new THREE.BoxGeometry(4,2,3), new THREE.MeshStandardMaterial({color:0xff69b4}));
+  janCar.position.set(20,1,0);
+  scene.add(janCar);
+
+  // Floating name
+  let loader = new THREE.FontLoader();
+  let janNameMesh;
+  loader.load('https://threejs.org/examples/fonts/helvetiker_regular.typeface.json', function(font){
+    let textGeom = new THREE.TextGeometry('Jannat 💖',{font:font,size:1,height:0.2});
+    let textMat = new THREE.MeshBasicMaterial({color:0xffffff});
+    janNameMesh = new THREE.Mesh(textGeom,textMat);
+    janNameMesh.position.set(janCar.position.x-2,4,janCar.position.z);
+    scene.add(janNameMesh);
+  });
+
+  // Ball
+  let ball = new THREE.Mesh(new THREE.SphereGeometry(2,32,32), new THREE.MeshStandardMaterial({color:0xff4499}));
+  ball.position.set(0,3,0);
+  scene.add(ball);
+
+  // Heart particles
+  let particles = [];
+  function spawnHearts(x,y,z){
+    for(let i=0;i<30;i++){
+      let p = new THREE.Mesh(new THREE.SphereGeometry(0.2,8,8), new THREE.MeshStandardMaterial({color:0xff69b4}));
+      p.position.set(x, y, z);
+      p.velocity = {x:(Math.random()-0.5)*0.5, y:Math.random()*0.5, z:(Math.random()-0.5)*0.5};
+      scene.add(p);
+      particles.push(p);
+    }
+  }
+
+  // Controls
+  let keys={};
+  document.addEventListener("keydown", e=>keys[e.key.toLowerCase()]=true);
+  document.addEventListener("keyup", e=>keys[e.key.toLowerCase()]=false);
+  function press(k){ keys[k]=true; }
+  function release(k){ keys[k]=false; }
+
+  // Scores & timer
+  let score1=0, score2=0, timeLeft=180;
+
+  function update(){
+    // Movement
+    let speed = keys["boost"]?0.7:0.4;
+    if(keys["arrowup"]||keys["up"]) youCar.position.z -= speed;
+    if(keys["arrowdown"]||keys["down"]) youCar.position.z += speed;
+    if(keys["arrowleft"]||keys["left"]) youCar.position.x -= speed;
+    if(keys["arrowright"]||keys["right"]) youCar.position.x += speed;
+
+    // Smooth rotation
+    youCar.rotation.y = -Math.atan2(keys["arrowup"]-keys["arrowdown"], keys["arrowleft"]-keys["arrowright"]);
+
+    // AI for Jannat
+    if(janCar.position.z < ball.position.z) janCar.position.z +=0.3;
+    if(janCar.position.z > ball.position.z) janCar.position.z -=0.3;
+
+    // Ball movement
+    ball.position.x += 0.2;
+    ball.position.z += 0.15;
+
+    if(ball.position.x > 50 || ball.position.x < -50) ball.position.x *= -1;
+    if(ball.position.z > 30 || ball.position.z < -30) ball.position.z *= -1;
+
+    // Goals
+    if(ball.position.x>48){ score1++; showMsg("Jannat scores! 💖"); spawnHearts(ball.position.x, ball.position.y, ball.position.z); resetBall(); }
+    if(ball.position.x<-48){ score2++; showMsg("For you Jannat ❤️"); spawnHearts(ball.position.x, ball.position.y, ball.position.z); resetBall(); }
+
+    // Update UI
+    ui.innerText = score2 + " - " + score1 + " | ⏱ " + timeLeft;
+
+    // Update floating name
+    if(janNameMesh){ janNameMesh.position.set(janCar.position.x-2,4,janCar.position.z); }
+
+    // Update particles
+    particles.forEach((p,i)=>{
+      p.position.x += p.velocity.x;
+      p.position.y += p.velocity.y;
+      p.position.z += p.velocity.z;
+      p.velocity.y -= 0.01;
+      if(p.position.y<0){ scene.remove(p); particles.splice(i,1); }
+    });
+  }
+
+  function resetBall(){ ball.position.set(0,3,0); }
+
+  // Timer
+  setInterval(()=>{
+    if(timeLeft>0) timeLeft--;
+    else showMsg("I love you Jannat ❤️");
+  },1000);
+
+  function animate(){
+    requestAnimationFrame(animate);
+    update();
+    renderer.render(scene,camera);
+  }
+
+  camera.position.set(0,20,40);
+  animate();
+}
+</script>
+
+</body>
+</html>
